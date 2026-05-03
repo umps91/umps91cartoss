@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>CARTOSS — UMPS 91 · TOSS 2026</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --rouge:#C0392B;--rouge-sombre:#8B1A1A;--rouge-vif:#E74C3C;
+  --gris-fonce:#1C1C1E;--gris-moyen:#2C2C2E;--gris-panel:#222224;
+  --bord:rgba(255,255,255,0.08);--blanc:#FFF;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'Barlow',sans-serif;background:var(--gris-fonce);color:var(--blanc);display:flex;flex-direction:column;}
+
+/* ── HEADER ── */
+header{background:var(--rouge);height:56px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;border-bottom:3px solid var(--rouge-sombre);z-index:1100;}
+.h-left{display:flex;align-items:center;gap:13px;}
+.logo{width:36px;height:36px;background:white;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.25);}
+.logo svg{width:22px;height:22px;}
+.h-titles{display:flex;flex-direction:column;}
+.h-title{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:700;letter-spacing:3px;text-transform:uppercase;line-height:1.1;}
+.h-sub{font-family:'DM Mono',monospace;font-size:9px;color:rgba(255,255,255,.72);letter-spacing:1.2px;margin-top:1px;}
+.h-right{display:flex;align-items:center;gap:8px;}
+.badge{background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:4px 12px;font-family:'DM Mono',monospace;font-size:11px;color:white;display:flex;align-items:center;gap:7px;}
+.dot-live{width:7px;height:7px;border-radius:50%;background:#2ECC71;box-shadow:0 0 7px #2ECC71;animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+.btn-menu{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:5px 11px;color:white;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:600;letter-spacing:1px;cursor:pointer;text-transform:uppercase;display:none;align-items:center;gap:6px;}
+
+/* ── LAYOUT ── */
+.main{display:flex;flex:1;overflow:hidden;position:relative;}
+
+/* ── PANNEAU ── */
+#panel{width:315px;background:var(--gris-panel);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;border-right:1px solid var(--bord);transition:width .28s ease;}
+#panel.collapsed{width:0;}
+
+.p-search{padding:11px 12px;border-bottom:1px solid var(--bord);flex-shrink:0;}
+.s-wrap{position:relative;}
+.s-ico{position:absolute;left:9px;top:50%;transform:translateY(-50%);opacity:.4;width:14px;height:14px;pointer-events:none;}
+#searchInput{width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:8px 10px 8px 30px;color:white;font-family:'Barlow',sans-serif;font-size:13px;outline:none;transition:border-color .2s;}
+#searchInput::placeholder{color:rgba(255,255,255,.28);}
+#searchInput:focus{border-color:var(--rouge);}
+
+.p-filters{padding:8px 12px;display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--bord);flex-shrink:0;}
+.f-btn{padding:3px 9px;border-radius:20px;border:1px solid rgba(255,255,255,.16);background:transparent;color:rgba(255,255,255,.55);font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;cursor:pointer;transition:all .15s;white-space:nowrap;}
+.f-btn:hover{border-color:rgba(255,255,255,.4);color:white;}
+.f-btn.active{background:var(--rouge);border-color:var(--rouge);color:white;}
+
+.p-count{padding:7px 12px 2px;font-family:'DM Mono',monospace;font-size:9px;color:rgba(255,255,255,.28);letter-spacing:1px;text-transform:uppercase;flex-shrink:0;}
+
+#locationList{flex:1;overflow-y:auto;padding:2px 0 10px;}
+#locationList::-webkit-scrollbar{width:3px;}
+#locationList::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px;}
+
+.l-item{padding:9px 12px;cursor:pointer;border-left:3px solid transparent;transition:all .12s;display:flex;align-items:flex-start;gap:9px;}
+.l-item:hover{background:rgba(255,255,255,.05);}
+.l-item.active{background:rgba(192,57,43,.2);border-left-color:var(--rouge);}
+.l-icon{width:32px;height:32px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;margin-top:1px;}
+.l-content{flex:1;min-width:0;}
+.l-name{font-family:'Barlow Condensed',sans-serif;font-size:14.5px;font-weight:600;color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.2px;}
+.l-desc{font-size:10.5px;color:rgba(255,255,255,.38);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic;}
+.l-tag{font-family:'DM Mono',monospace;font-size:9px;padding:2px 6px;border-radius:3px;display:inline-block;margin-top:4px;text-transform:uppercase;letter-spacing:.5px;}
+
+/* ── MAP ── */
+#map{flex:1;z-index:1;}
+
+/* ── LAYER SWITCHER ── */
+.layer-switcher{position:absolute;bottom:50px;right:10px;z-index:900;background:rgba(34,34,36,.96);border:1px solid var(--bord);border-radius:10px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.6);backdrop-filter:blur(6px);}
+.ls-btn{display:block;width:100%;padding:8px 14px;border:none;background:transparent;color:rgba(255,255,255,.6);font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;cursor:pointer;text-align:left;transition:all .15s;border-bottom:1px solid var(--bord);}
+.ls-btn:last-child{border-bottom:none;}
+.ls-btn:hover{background:rgba(255,255,255,.07);color:white;}
+.ls-btn.active{background:rgba(192,57,43,.3);color:#FF7B7B;}
+
+/* ── POPUP ── */
+.leaflet-popup-content-wrapper{background:#18181A;border:1px solid rgba(255,255,255,.14);border-radius:13px;box-shadow:0 12px 40px rgba(0,0,0,.8);padding:0;}
+.leaflet-popup-tip{background:#18181A;}
+.leaflet-popup-content{margin:0;min-width:270px;max-width:305px;}
+.leaflet-popup-close-button{color:rgba(255,255,255,.4) !important;top:9px !important;right:11px !important;font-size:18px !important;}
+.leaflet-popup-close-button:hover{color:white !important;}
+
+.pu-head{padding:13px 15px 10px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:flex-start;gap:11px;}
+.pu-ico{width:40px;height:40px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:21px;flex-shrink:0;}
+.pu-name{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;color:white;line-height:1.25;letter-spacing:.3px;}
+.pu-cat{font-family:'DM Mono',monospace;font-size:9px;color:rgba(255,255,255,.38);text-transform:uppercase;letter-spacing:1px;margin-top:3px;}
+.pu-body{padding:10px 15px 13px;}
+.pu-desc{font-size:12px;color:rgba(255,255,255,.6);margin-bottom:8px;line-height:1.55;font-style:italic;}
+.pu-gps{font-family:'DM Mono',monospace;font-size:10px;color:rgba(255,255,255,.25);margin-bottom:11px;letter-spacing:.3px;}
+.pu-btns{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.nav-btn{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 8px;border-radius:9px;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:.5px;text-decoration:none;text-transform:uppercase;transition:opacity .15s,transform .1s;border:none;cursor:pointer;}
+.nav-btn:hover{opacity:.84;transform:scale(.98);}
+.nav-waze{background:#1DA1F2;color:white;}
+.nav-gmaps{background:#4285F4;color:white;}
+
+/* ── BOTTOM ── */
+.bottom{background:var(--gris-moyen);border-top:1px solid var(--bord);padding:6px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;font-family:'DM Mono',monospace;font-size:10px;color:rgba(255,255,255,.25);}
+.btn-center{background:var(--rouge);border:none;border-radius:6px;padding:5px 13px;color:white;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:background .2s;}
+.btn-center:hover{background:var(--rouge-sombre);}
+
+/* ── CATÉGORIES ── */
+.cat-pc         {background:rgba(108,52,131,.38);color:#D7BDE2;}
+.cat-poste      {background:rgba(192,57,43,.32);color:#F1948A;}
+.cat-terrain    {background:rgba(30,132,73,.3);color:#7DCEA0;}
+.cat-batiment   {background:rgba(26,82,118,.35);color:#85C1E9;}
+.cat-hebergement{background:rgba(230,126,34,.3);color:#F8C471;}
+.cat-parking    {background:rgba(40,40,80,.45);color:#AAB7B8;}
+.cat-autre      {background:rgba(100,100,100,.25);color:#BFC9CA;}
+
+.no-result{padding:30px 18px;text-align:center;color:rgba(255,255,255,.25);font-size:13px;}
+
+/* ── LEAFLET ── */
+.leaflet-control-zoom a{background:rgba(34,34,36,.95) !important;color:white !important;border-color:rgba(255,255,255,.12) !important;}
+.leaflet-control-zoom a:hover{background:var(--rouge) !important;}
+.leaflet-control-attribution{background:rgba(0,0,0,.55) !important;color:rgba(255,255,255,.35) !important;font-size:9px !important;}
+.leaflet-control-attribution a{color:rgba(255,255,255,.45) !important;}
+
+/* ── MOBILE ── */
+@media(max-width:680px){
+  #panel{width:100%;position:absolute;top:56px;left:0;bottom:38px;z-index:900;}
+  #panel.collapsed{width:0;}
+  .btn-menu{display:flex !important;}
+  .badge{display:none;}
+  .layer-switcher{bottom:50px;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="h-left">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7z" fill="#C0392B"/>
+        <path d="M11 7h2v2h2v2h-2v2h-2v-2H9V9h2V7z" fill="white"/>
+      </svg>
+    </div>
+    <div class="h-titles">
+      <div class="h-title">CARTOSS</div>
+      <div class="h-sub">UMPS 91 · PLAN DES SITES TOSS 2026</div>
+    </div>
+  </div>
+  <div class="h-right">
+    <div class="badge"><span class="dot-live"></span><span id="totalCount">27 POINTS</span></div>
+    <button class="btn-menu" id="toggleBtn" onclick="togglePanel()">☰ LISTE</button>
+  </div>
+</header>
+
+<div class="main">
+  <!-- PANNEAU -->
+  <div id="panel">
+    <div class="p-search">
+      <div class="s-wrap">
+        <svg class="s-ico" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="searchInput" placeholder="Rechercher un site…" oninput="filterLocations()">
+      </div>
+    </div>
+    <div class="p-filters">
+      <button class="f-btn active" onclick="setFilter('tous',this)">Tous</button>
+      <button class="f-btn" onclick="setFilter('pc',this)">📡 PC / PMA</button>
+      <button class="f-btn" onclick="setFilter('terrain',this)">🏅 Terrains</button>
+      <button class="f-btn" onclick="setFilter('batiment',this)">🏛 Bâtiments</button>
+      <button class="f-btn" onclick="setFilter('hebergement',this)">⛺ Héberg.</button>
+      <button class="f-btn" onclick="setFilter('parking',this)">🅿 Parkings</button>
+    </div>
+    <div class="p-count" id="panelCount">27 LIEUX</div>
+    <div id="locationList"></div>
+  </div>
+
+  <!-- CARTE -->
+  <div id="map"></div>
+
+  <!-- SWITCHER FOND -->
+  <div class="layer-switcher">
+    <button class="ls-btn active" onclick="switchLayer('osm',this)">🗺 Plan détaillé</button>
+    <button class="ls-btn" onclick="switchLayer('hot',this)">🔴 Humanitaire</button>
+    <button class="ls-btn" onclick="switchLayer('sat',this)">🛰 Satellite</button>
+    <button class="ls-btn" onclick="switchLayer('dark',this)">🌙 Sombre</button>
+  </div>
+</div>
+
+<div class="bottom">
+  <span id="coordsDisplay">UMPS 91 · ESSONNE · TOSS 2026</span>
+  <button class="btn-center" onclick="centerMap()">⌖ RECENTRER</button>
+  <span>CARTOSS v2 · 2026</span>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  DONNÉES RÉELLES — SITES TOSS 2026 (importées depuis KML)
+// ══════════════════════════════════════════════════════════
+const locations = [
+  {id:1,  nom:"PC - PMA AGORA",                           desc:"Poste de commandement et poste médical avancé principal",    cat:"pc",          icone:"📡", lat:48.7100812, lng:2.1646983},
+  {id:2,  nom:"LA PLAINE DES SPORTS",                     desc:"Zone sportive multi-activités",                              cat:"terrain",     icone:"🏅", lat:48.7120385, lng:2.1551715},
+  {id:3,  nom:"COUCV",                                    desc:"Complexe Omnisport Universitaire Carole Vergne (Ex COUM)",   cat:"batiment",    icone:"🏛", lat:48.7121463, lng:2.1577326},
+  {id:4,  nom:"VILLAGE TOSS",                             desc:"Village central de l'événement TOSS 2026",                   cat:"autre",       icone:"🏕", lat:48.710935,  lng:2.1656074},
+  {id:5,  nom:"BÂT EIFFEL",                               desc:"Bâtiment Eiffel — accueil / hébergement",                   cat:"batiment",    icone:"🏛", lat:48.7099374, lng:2.1666109},
+  {id:6,  nom:"BÂT BOUYGUES",                             desc:"Bâtiment Bouygues — accueil / hébergement",                 cat:"batiment",    icone:"🏛", lat:48.7094393, lng:2.1665941},
+  {id:7,  nom:"CHAMP DE TENTE F",                         desc:"Zone de campement — secteur F",                             cat:"hebergement", icone:"⛺", lat:48.7086004, lng:2.1668628},
+  {id:8,  nom:"CHAMP DE TENTE H",                         desc:"Zone de campement — secteur H",                             cat:"hebergement", icone:"⛺", lat:48.7076833, lng:2.1599977},
+  {id:9,  nom:"CORBEVILLE",                               desc:"Site annexe de Corbeville",                                  cat:"autre",       icone:"📍", lat:48.7171386, lng:2.1893302},
+  {id:10, nom:"LA GRANGE MARTIN — CENTRE ÉQUESTRE",       desc:"Centre équestre La Grange Martin",                          cat:"terrain",     icone:"🐴", lat:48.704719,  lng:2.1157774},
+  {id:11, nom:"COMPLEXE DU MOULON",                       desc:"Complexe sportif du Moulon",                                cat:"batiment",    icone:"🏛", lat:48.708713,  lng:2.15885},
+  {id:12, nom:"PARKING DE L'X",                           desc:"Parking principal École Polytechnique",                     cat:"parking",     icone:"🅿", lat:48.7133103, lng:2.2136551},
+  {id:13, nom:"TENNIS DE L'X",                            desc:"Courts de tennis de l'École Polytechnique",                 cat:"terrain",     icone:"🎾", lat:48.7132859, lng:2.2155928},
+  {id:14, nom:"TERRAINS DE FOOT DE L'X",                  desc:"Terrains de football de l'École Polytechnique",             cat:"terrain",     icone:"⚽", lat:48.7127946, lng:2.2180953},
+  {id:15, nom:"PISTE D'ATHLÉTISME DE L'X",                desc:"Stade Yves de Manoir — piste d'athlétisme",                 cat:"terrain",     icone:"🏃", lat:48.7127257, lng:2.2199963},
+  {id:16, nom:"GYMNASE DE L'X — BAT 25",                  desc:"Gymnase bâtiment 25, École Polytechnique",                  cat:"batiment",    icone:"🏋", lat:48.7119775, lng:2.2146599},
+  {id:17, nom:"HALL MULTI SPORTS DE L'X",                 desc:"Hall multi-sports de l'École Polytechnique",                cat:"batiment",    icone:"🏛", lat:48.7119686, lng:2.2128612},
+  {id:18, nom:"T5 POLYTECHNIQUE",                         desc:"Terrain 5 — Polytechnique",                                 cat:"terrain",     icone:"🏅", lat:48.711534,  lng:2.2126204},
+  {id:19, nom:"T6 POLYTECHNIQUE",                         desc:"Terrain 6 — Polytechnique",                                 cat:"terrain",     icone:"🏅", lat:48.7115331, lng:2.2130147},
+  {id:20, nom:"SALLE D'ESCRIME DE L'X",                   desc:"Salle d'escrime de l'École Polytechnique",                  cat:"batiment",    icone:"🤺", lat:48.7125233, lng:2.2129503},
+  {id:21, nom:"DOJO DE L'X",                              desc:"Dojo de l'École Polytechnique",                             cat:"batiment",    icone:"🥋", lat:48.7124844, lng:2.2125694},
+  {id:22, nom:"TERRAIN DE RUGBY — AV DESCARTES (L'X)",    desc:"Terrain de rugby Avenue Descartes, Polytechnique",          cat:"terrain",     icone:"🏉", lat:48.7149099, lng:2.2143233},
+  {id:23, nom:"TERRAINS DE RUGBY — BD MARÉCHAUX (L'X)",   desc:"Terrains de rugby Bd des Maréchaux, Polytechnique",         cat:"terrain",     icone:"🏉", lat:48.7175075, lng:2.2110487},
+  {id:24, nom:"GYMNASE DU MOULON",                        desc:"Gymnase du campus du Moulon",                               cat:"batiment",    icone:"🏋", lat:48.7120221, lng:2.1609321},
+  {id:25, nom:"CARRÉ DES SCIENCES",                       desc:"Espace Carré des Sciences",                                 cat:"batiment",    icone:"🔬", lat:48.7096081, lng:2.1660305},
+  {id:26, nom:"RÉSIDENCES 4",                             desc:"Résidences étudiantes n°4 — hébergement participants",      cat:"hebergement", icone:"🛏", lat:48.7103946, lng:2.163245},
+  {id:27, nom:"PC SÉCURITÉ POLYTECHNIQUE",                desc:"Poste de commandement sécurité — École Polytechnique",      cat:"pc",          icone:"🔐", lat:48.7119853, lng:2.2107778},
+];
+
+// ── Catégories ──────────────────────────────────
+const CAT={
+  pc:         {cls:"cat-pc",          couleur:"#D7BDE2", fond:"#6C3483"},
+  poste:      {cls:"cat-poste",       couleur:"#F1948A", fond:"#922B21"},
+  terrain:    {cls:"cat-terrain",     couleur:"#7DCEA0", fond:"#1A6B3A"},
+  batiment:   {cls:"cat-batiment",    couleur:"#85C1E9", fond:"#1A4A6E"},
+  hebergement:{cls:"cat-hebergement", couleur:"#F8C471", fond:"#7D5300"},
+  parking:    {cls:"cat-parking",     couleur:"#AAB7B8", fond:"#2C3E50"},
+  autre:      {cls:"cat-autre",       couleur:"#BFC9CA", fond:"#3A3A3C"},
+};
+
+// ── Fonds de carte ───────────────────────────────
+// OSM France = tuiles avec bâtiments, POI, noms français, idéal repérage
+// HOT        = Humanitarian OpenStreetMap Team, très lisible sur le terrain
+// Satellite  = Esri World Imagery — reconnaître les bâtiments physiquement
+// Dark       = pour la nuit
+const TILES={
+  osm: {url:'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
+        attr:'© <a href="https://openstreetmap.org">OpenStreetMap</a> · OSM France',mx:20},
+  hot: {url:'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+        attr:'© <a href="https://openstreetmap.org">OpenStreetMap</a> · HOT',mx:20},
+  sat: {url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        attr:'© Esri · DigitalGlobe',mx:19},
+  dark:{url:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        attr:'© OpenStreetMap · © Carto',mx:19},
+};
+
+// ── Init carte — centré sur le campus, zoom 14 = bâtiments visibles ──
+const CENTER=[48.7116, 2.1870];
+const map=L.map('map',{center:CENTER,zoom:14,zoomControl:true});
+let curTile=L.tileLayer(TILES.osm.url,{attribution:TILES.osm.attr,maxZoom:20}).addTo(map);
+
+function switchLayer(k,btn){
+  map.removeLayer(curTile);
+  const t=TILES[k];
+  curTile=L.tileLayer(t.url,{attribution:t.attr,maxZoom:t.mx}).addTo(map);
+  document.querySelectorAll('.ls-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+map.on('mousemove',e=>{
+  document.getElementById('coordsDisplay').textContent=
+    `${e.latlng.lat.toFixed(5)}° N  ·  ${e.latlng.lng.toFixed(5)}° E`;
+});
+
+// ── Marqueurs ────────────────────────────────────
+const markers={};
+
+function makeIcon(loc){
+  const c=CAT[loc.cat]||CAT.autre;
+  return L.divIcon({
+    html:`<div style="
+      width:36px;height:36px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);
+      background:${c.fond};border:2.5px solid ${c.couleur};
+      display:flex;align-items:center;justify-content:center;
+      box-shadow:0 3px 14px rgba(0,0,0,.65);">
+      <span style="transform:rotate(45deg);font-size:15px;line-height:1;">${loc.icone}</span>
+    </div>`,
+    className:'',iconSize:[36,36],iconAnchor:[18,36],popupAnchor:[0,-40]
+  });
+}
+
+function makePopup(loc){
+  const c=CAT[loc.cat]||CAT.autre;
+  const waze=`https://www.waze.com/ul?ll=${loc.lat},${loc.lng}&navigate=yes`;
+  const gmaps=`https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}`;
+  return `<div>
+    <div class="pu-head">
+      <div class="pu-ico" style="background:${c.fond};">${loc.icone}</div>
+      <div style="flex:1;min-width:0;">
+        <div class="pu-name">${loc.nom}</div>
+        <div class="pu-cat">${loc.cat.toUpperCase()}</div>
+      </div>
+    </div>
+    <div class="pu-body">
+      ${loc.desc?`<div class="pu-desc">${loc.desc}</div>`:''}
+      <div class="pu-gps">📍 ${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}</div>
+      <div class="pu-btns">
+        <a class="nav-btn nav-waze" href="${waze}" target="_blank" rel="noopener">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="10" fill="rgba(255,255,255,.2)"/><path d="M12 5c-3.9 0-7 3.1-7 7 0 2.4 1.2 4.5 3 5.7l.5 1.5c.1.4.5.8.9.8h5.2c.4 0 .8-.3.9-.8l.5-1.5C17.8 16.5 19 14.4 19 12c0-3.9-3.1-7-7-7z" fill="white"/></svg>
+          WAZE
+        </a>
+        <a class="nav-btn nav-gmaps" href="${gmaps}" target="_blank" rel="noopener">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5c-1.4 0-2.5-1.1-2.5-2.5S10.6 6.5 12 6.5s2.5 1.1 2.5 2.5S13.4 11.5 12 11.5z"/></svg>
+          GMAPS
+        </a>
+      </div>
+    </div>
+  </div>`;
+}
+
+locations.forEach(loc=>{
+  const m=L.marker([loc.lat,loc.lng],{icon:makeIcon(loc)})
+    .addTo(map).bindPopup(makePopup(loc),{maxWidth:310,minWidth:275});
+  markers[loc.id]=m;
+});
+
+// ── Liste ────────────────────────────────────────
+let activeFilter='tous';
+
+function renderList(list){
+  const el=document.getElementById('locationList');
+  const ct=document.getElementById('panelCount');
+  if(!list.length){el.innerHTML='<div class="no-result">Aucun site trouvé.</div>';ct.textContent='0 RÉSULTAT';return;}
+  ct.textContent=`${list.length} SITE${list.length>1?'S':''}`;
+  el.innerHTML=list.map(loc=>{
+    const c=CAT[loc.cat]||CAT.autre;
+    return `<div class="l-item" id="item-${loc.id}" onclick="selectLocation(${loc.id})">
+      <div class="l-icon" style="background:${c.fond};">${loc.icone}</div>
+      <div class="l-content">
+        <div class="l-name">${loc.nom}</div>
+        ${loc.desc?`<div class="l-desc">${loc.desc}</div>`:''}
+        <span class="l-tag ${c.cls}">${loc.cat.toUpperCase()}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function getFiltered(){
+  const q=document.getElementById('searchInput').value.toLowerCase().trim();
+  return locations.filter(loc=>{
+    const mc=activeFilter==='tous'||loc.cat===activeFilter;
+    const mq=!q||loc.nom.toLowerCase().includes(q)||(loc.desc||'').toLowerCase().includes(q);
+    return mc&&mq;
+  });
+}
+
+function filterLocations(){renderList(getFiltered());}
+
+function setFilter(cat,btn){
+  activeFilter=cat;
+  document.querySelectorAll('.f-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  locations.forEach(loc=>{
+    const m=markers[loc.id];
+    const show=cat==='tous'||loc.cat===cat;
+    if(show&&!map.hasLayer(m))map.addLayer(m);
+    if(!show&&map.hasLayer(m))map.removeLayer(m);
+  });
+  filterLocations();
+}
+
+function selectLocation(id){
+  const loc=locations.find(l=>l.id===id);if(!loc)return;
+  document.querySelectorAll('.l-item').forEach(e=>e.classList.remove('active'));
+  const el=document.getElementById(`item-${id}`);
+  if(el){el.classList.add('active');el.scrollIntoView({behavior:'smooth',block:'nearest'});}
+  map.setView([loc.lat,loc.lng],19,{animate:true});
+  markers[loc.id].openPopup();
+  if(window.innerWidth<=680)togglePanel(false);
+}
+
+function centerMap(){
+  map.fitBounds(L.latLngBounds(locations.map(l=>[l.lat,l.lng])).pad(.08),{animate:true});
+}
+
+let panelOpen=true;
+function togglePanel(force){
+  if(force!==undefined)panelOpen=!force;else panelOpen=!panelOpen;
+  document.getElementById('panel').classList.toggle('collapsed',!panelOpen);
+  document.getElementById('toggleBtn').textContent=panelOpen?'✕ FERMER':'☰ LISTE';
+}
+
+renderList(locations);
+</script>
+</body>
+</html>
